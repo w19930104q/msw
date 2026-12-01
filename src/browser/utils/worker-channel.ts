@@ -145,6 +145,7 @@ export interface WorkerChannelOptions {
 
 export class WorkerChannel extends Emitter<WorkerChannelEventMap> {
   #getWorker: WorkerChannelOptions['getWorker']
+  #worker: ServiceWorker | undefined
   #controller: AbortController
 
   constructor(options: WorkerChannelOptions) {
@@ -160,8 +161,8 @@ export class WorkerChannel extends Emitter<WorkerChannelEventMap> {
 
     navigator.serviceWorker.addEventListener(
       'message',
-      async (event) => {
-        const worker = await this.#getWorker()
+      (event) => {
+        const worker = this.#worker
 
         if (event.source != null && event.source !== worker) {
           return
@@ -178,6 +179,14 @@ export class WorkerChannel extends Emitter<WorkerChannelEventMap> {
   }
 
   /**
+   * Set the ServiceWorker instance this channel communicates with.
+   * Must be called before any messages are expected.
+   */
+  public setWorker(worker: ServiceWorker): void {
+    this.#worker = worker
+  }
+
+  /**
    * Send data to the Service Worker controlling this client.
    * This triggers the `message` event listener on ServiceWorkerGlobalScope.
    */
@@ -187,9 +196,13 @@ export class WorkerChannel extends Emitter<WorkerChannelEventMap> {
       'Failed to post message on a WorkerChannel: the Service Worker API is unavailable in this environment. This is likely an issue with MSW. Please report it on GitHub: https://github.com/mswjs/msw/issues',
     )
 
-    this.#getWorker().then((worker) => {
-      worker.postMessage(type)
-    })
+    if (this.#worker) {
+      this.#worker.postMessage(type)
+    } else {
+      this.#getWorker().then((worker) => {
+        worker.postMessage(type)
+      })
+    }
   }
 
   /**
@@ -198,6 +211,7 @@ export class WorkerChannel extends Emitter<WorkerChannelEventMap> {
    */
   public terminate(): void {
     this.#controller.abort()
+    this.#worker = undefined
     this.removeAllListeners()
   }
 }

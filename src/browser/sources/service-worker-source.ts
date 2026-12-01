@@ -252,6 +252,11 @@ Please consider using a custom "serviceWorker.url" option to point to the actual
       throw new Error(missingWorkerMessage)
     }
 
+    // Cache the worker reference so the channel can process
+    // messages synchronously without yielding to the microtask queue.
+    // This prevents handler version races during hot reloads.
+    this.#channel.setWorker(worker)
+
     if (this.#workerState === 'pending') {
       this.#workerResolvers.resolve([worker, registration])
       this.#workerState = 'fulfilled'
