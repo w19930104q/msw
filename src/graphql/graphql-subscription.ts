@@ -751,6 +751,9 @@ export class GraphQLSubscriptionTransportHandler extends GraphQLWebSocketHandler
       }
 
       case 'complete': {
+        if (connection.upstreamSession) {
+          connection.server.send(data as string)
+        }
         this.#endSubscription(connection, message.id)
         break
       }
@@ -1146,7 +1149,7 @@ export class GraphQLSubscription<
       this.query,
     )
 
-    return new GraphQLPassthroughSubscription({
+    const passthroughSubscription = new GraphQLPassthroughSubscription({
       server: connection.server,
       message: this.#message,
       upstreamSession: ensureUpstreamSession(connection),
@@ -1157,6 +1160,18 @@ export class GraphQLSubscription<
         })
       },
     })
+
+    // The passthrough subscription's server message listener must be
+    // removed when this subscription ends through any path (client
+    // "complete", client disconnect, mock complete/error, or the
+    // original server terminating the subscription).
+    this.#transport.finalize({
+      clientId: this.#clientId,
+      subscriptionId: this.id,
+      cleanup: () => passthroughSubscription.dispose(),
+    })
+
+    return passthroughSubscription
   }
 }
 
@@ -1313,8 +1328,7 @@ export class GraphQLPassthroughSubscription {
    * onPostAddedSubscription.unsubscribe()
    */
   public unsubscribe(): void {
-    this.#abortController.abort()
-    this.#emitter.removeAllListeners()
+    this.dispose()
 
     /**
      * @note Complete this subscription instead of closing the server
@@ -1322,6 +1336,17 @@ export class GraphQLPassthroughSubscription {
      * this client, and closing it would terminate the unrelated ones.
      */
     this.#server.send(createCompleteMessage({ id: this.#message.id }))
+  }
+
+  /**
+   * Dispose of this passthrough subscription without notifying the
+   * original server. Removes all event listeners scheduled by this
+   * subscription. Safe to call after the subscription has already
+   * ended or after `unsubscribe()`.
+   */
+  public dispose(): void {
+    this.#abortController.abort()
+    this.#emitter.removeAllListeners()
   }
 }
 

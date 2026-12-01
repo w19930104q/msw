@@ -10,5 +10,7 @@ export abstract class WebSocketClientStore {
 
   public abstract getAll(): Promise<Array<SerializedWebSocketClient>>
 
+  public abstract delete(clientId: string): Promise<void>
+
   public abstract deleteMany(clientIds: Array<string>): Promise<void>
 }

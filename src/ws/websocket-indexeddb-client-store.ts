@@ -87,6 +87,26 @@ export class WebSocketIndexedDBClientStore implements WebSocketClientStore {
     return promise.promise
   }
 
+  public async delete(clientId: string): Promise<void> {
+    const promise = Promise.withResolvers<void>()
+    const store = await this.getStore()
+    store.delete(clientId)
+
+    store.transaction.oncomplete = () => {
+      promise.resolve()
+    }
+    store.transaction.onerror = () => {
+      console.error(store.transaction.error)
+      promise.reject(
+        new Error(
+          `Failed to delete WebSocket client "${clientId}". There is likely an additional output above.`,
+        ),
+      )
+    }
+
+    return promise.promise
+  }
+
   private async createDatabase(): Promise<IDBDatabase> {
     const promise = Promise.withResolvers<IDBDatabase>()
     const request = indexedDB.open(DB_NAME, 1)

@@ -166,9 +166,17 @@ export class WebSocketClientManager<Message = WebSocketData> {
 
     // Once closed, this connection cannot be operated on.
     // This must include the extraneous runtimes as well.
-    client.addEventListener('close', () => abortController.abort(), {
-      once: true,
-    })
+    client.addEventListener(
+      'close',
+      async () => {
+        abortController.abort()
+        await this.store.delete(client.id)
+        this.runtimeClients.delete(client.id)
+        await this.flushDatabaseToMemory()
+        this.notifyOthersAboutDatabaseUpdate()
+      },
+      { once: true },
+    )
   }
 }
 

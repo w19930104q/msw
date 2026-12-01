@@ -17,6 +17,10 @@ export class WebSocketMemoryClientStore implements WebSocketClientStore {
     return Promise.resolve(Array.from(this.store.values()))
   }
 
+  public async delete(clientId: string): Promise<void> {
+    this.store.delete(clientId)
+  }
+
   public async deleteMany(clientIds: Array<string>): Promise<void> {
     for (const clientId of clientIds) {
       this.store.delete(clientId)
