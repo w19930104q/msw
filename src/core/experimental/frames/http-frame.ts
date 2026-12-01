@@ -167,11 +167,19 @@ export abstract class HttpNetworkFrame extends NetworkFrame<
     resolutionContext?: NetworkFrameResolutionContext,
   ): Promise<boolean | null> {
     const { id: requestId, request } = this.data
-    const requestCloneForLogs = resolutionContext?.quiet
-      ? null
-      : request.clone()
 
     this.events.emit(new RequestEvent('request:start', { requestId, request }))
+
+    // Clone the request before passing it to handlers so the original
+    // request body stays intact for passthrough. The resolver, predicate
+    // condition check, and passthrough forwarding must each see the same
+    // body independently. Unmatched handlers must not consume the original.
+    // After cancellation the request just ends; each retry reads independently.
+    const handlerRequest = request.clone()
+
+    const requestCloneForLogs = resolutionContext?.quiet
+      ? null
+      : handlerRequest.clone()
 
     // Requests wrapped in explicit "bypass(request)".
     if (shouldBypassRequest(request)) {
@@ -183,7 +191,7 @@ export abstract class HttpNetworkFrame extends NetworkFrame<
     const [lookupError, lookupResult] = await until(() => {
       return executeHandlers({
         requestId,
-        request,
+        request: handlerRequest,
         handlers,
         resolutionContext: {
           baseUrl: resolutionContext?.baseUrl?.toString(),

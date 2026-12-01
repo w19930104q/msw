@@ -383,12 +383,18 @@ export abstract class RequestHandler<
     })
 
     if (!shouldInterceptRequest) {
+      // Clean up the cached request clone for unmatched conditions.
+      // Requests that do not match this handler must not consume
+      // the original body, leaving it intact for subsequent handlers
+      // or passthrough forwarding.
+      RequestHandler.cache.delete(args.request)
       return null
     }
 
     // Re-check isUsed, in case another request hit this handler while we were
     // asynchronously parsing the request.
     if (this.isUsed && this.options?.once) {
+      RequestHandler.cache.delete(args.request)
       return null
     }
 
@@ -504,6 +510,12 @@ export abstract class RequestHandler<
       response: mockedResponse,
       parsedResult,
     })
+
+    // Clean up the cached clone for this request so stale body data
+    // cannot leak into subsequent requests (e.g. after a client cancel).
+    // The clone itself stays alive through the execution result for
+    // logging; only the cache mapping is removed.
+    RequestHandler.cache.delete(args.request)
 
     return executionResult
   }
