@@ -546,6 +546,15 @@ class ServiceWorkerHttpNetworkFrame extends HttpNetworkFrame {
     )
   }
 
+  public abort(): void {
+    this.respondWith(
+      new Response('Service unavailable', {
+        status: 503,
+        statusText: 'Service Unavailable',
+      }),
+    )
+  }
+
   async #respondWith(response: Response): Promise<void> {
     let responseBody: ReadableStream<Uint8Array> | ArrayBuffer | null
     let transfer: [ReadableStream<Uint8Array>] | undefined

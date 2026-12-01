@@ -28,6 +28,7 @@ class TestHttpFrame extends HttpNetworkFrame {
 
   respondWith = () => {}
   errorWith = () => {}
+  abort = () => {}
   passthrough = () => {}
 }
 
@@ -45,6 +46,7 @@ class TestWebSocketFrame extends WebSocketNetworkFrame {
   }
 
   passthrough = () => {}
+  abort = () => {}
   errorWith = () => {}
 }
 

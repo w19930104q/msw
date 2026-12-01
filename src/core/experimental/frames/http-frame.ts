@@ -147,6 +147,7 @@ export abstract class HttpNetworkFrame extends NetworkFrame<
 
   public abstract respondWith(response?: Response): void
 
+  public abstract abort(): void
   public async getUnhandledMessage(): Promise<string> {
     const { request } = this.data
 

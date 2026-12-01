@@ -37,6 +37,7 @@ test('filters only websocket type handlers', async () => {
   class WebSocketFrame extends WebSocketNetworkFrame {
     passthrough = vi.fn()
     errorWith = vi.fn()
+    abort = vi.fn()
   }
 
   const connection = createTestWebSocketConnection('ws://localhost/api')
@@ -62,6 +63,7 @@ test('resolves a matching connection', async () => {
   class WebSocketFrame extends WebSocketNetworkFrame {
     passthrough = vi.fn()
     errorWith = vi.fn()
+    abort = vi.fn()
   }
 
   const connection = createTestWebSocketConnection('ws://localhost/api')
@@ -98,6 +100,7 @@ test('resolves a connection when there are no handlers', async () => {
   class WebSocketFrame extends WebSocketNetworkFrame {
     passthrough = vi.fn()
     errorWith = vi.fn()
+    abort = vi.fn()
   }
 
   const connection = createTestWebSocketConnection('ws://localhost/api')
@@ -133,6 +136,7 @@ test('resolves a non-matching connection', async () => {
   class WebSocketFrame extends WebSocketNetworkFrame {
     passthrough = vi.fn()
     errorWith = vi.fn()
+    abort = vi.fn()
   }
 
   const connection = createTestWebSocketConnection('ws://localhost/api')
@@ -171,6 +175,7 @@ test('returns null and prints the error on unhandled exception', async () => {
   class WebSocketFrame extends WebSocketNetworkFrame {
     passthrough = vi.fn()
     errorWith = vi.fn()
+    abort = vi.fn()
   }
 
   const connection = createTestWebSocketConnection('ws://localhost/api')
@@ -226,6 +231,7 @@ test('does not print an unhandled exception if the "unhandledException" listener
   class WebSocketFrame extends WebSocketNetworkFrame {
     passthrough = vi.fn()
     errorWith = vi.fn()
+    abort = vi.fn()
   }
 
   const connection = createTestWebSocketConnection('ws://localhost/api')
@@ -284,6 +290,7 @@ test('emits "websocket:error" when the client connection errors', async () => {
   class WebSocketFrame extends WebSocketNetworkFrame {
     passthrough = vi.fn()
     errorWith = vi.fn()
+    abort = vi.fn()
   }
 
   const connection = createTestWebSocketConnection('ws://localhost/api')
@@ -314,6 +321,7 @@ test('exposes the "error" property of the error event on "websocket:error"', asy
   class WebSocketFrame extends WebSocketNetworkFrame {
     passthrough = vi.fn()
     errorWith = vi.fn()
+    abort = vi.fn()
   }
 
   const connection = createTestWebSocketConnection('ws://localhost/api')
@@ -342,6 +350,7 @@ test('exposes the "cause" property of the error event on "websocket:error"', asy
   class WebSocketFrame extends WebSocketNetworkFrame {
     passthrough = vi.fn()
     errorWith = vi.fn()
+    abort = vi.fn()
   }
 
   const connection = createTestWebSocketConnection('ws://localhost/api')
@@ -370,6 +379,7 @@ test('stops emitting "websocket:error" once the client connection closes', async
   class WebSocketFrame extends WebSocketNetworkFrame {
     passthrough = vi.fn()
     errorWith = vi.fn()
+    abort = vi.fn()
   }
 
   const connection = createTestWebSocketConnection('ws://localhost/api')

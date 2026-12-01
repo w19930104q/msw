@@ -9,6 +9,7 @@ class TestFrame extends NetworkFrame<any, any, any> {
   getHandlers = () => []
   passthrough = vi.fn()
   errorWith = vi.fn()
+  abort = vi.fn()
   resolve = vi.fn()
   getUnhandledMessage = vi.fn()
 }

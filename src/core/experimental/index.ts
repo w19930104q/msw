@@ -3,6 +3,7 @@ export {
   NetworkReadyState,
   type DefineNetworkOptions,
   type NetworkApi,
+  type DisableOptions,
 } from './define-network'
 
 /* Network sources */

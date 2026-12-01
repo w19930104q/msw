@@ -2,6 +2,7 @@ import { invariant } from 'outvariant'
 import {
   NetworkReadyState,
   type NetworkApi,
+  type DisableOptions,
 } from '#core/experimental/define-network'
 import { devUtils } from '#core/utils/internal/dev-utils'
 import type { SetupServerCommon } from './glossary'
@@ -36,8 +37,8 @@ export function defineSetupServerApi(
     resetHandlers: network.resetHandlers.bind(network),
     restoreHandlers: network.restoreHandlers.bind(network),
     listHandlers: network.listHandlers.bind(network),
-    close() {
-      network.disable()
+    close(options?: DisableOptions) {
+      network.disable(options)
     },
   }
 }

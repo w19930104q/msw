@@ -43,6 +43,23 @@ export interface DefineNetworkOptions<
   onUnhandledFrame?: UnhandledFrameHandle
 }
 
+/**
+ * Options for disabling the network.
+ */
+export interface DisableOptions {
+  /**
+   * Wait for in-flight requests to complete before disabling.
+   * Defaults to `false` (immediate shutdown), which aborts all
+   * pending requests immediately.
+   */
+  graceful?: boolean
+  /**
+   * Maximum time in milliseconds to wait for in-flight requests
+   * during graceful shutdown. Defaults to 5000.
+   */
+  timeout?: number
+}
+
 export interface NetworkApi<
   Sources extends Array<NetworkSource<any>>,
 > extends NetworkHandlersApi {
@@ -54,7 +71,9 @@ export interface NetworkApi<
   /**
    * Disable the network interception and handling.
    */
-  disable: () => MaybePromise<ReturnType<Sources[number]['disable']>>
+  disable: (
+    options?: DisableOptions,
+  ) => MaybePromise<ReturnType<Sources[number]['disable']>>
   /**
    * Configure the network instance with additional options.
    * The options provided in the `.configure()` call will override the same
@@ -103,6 +122,16 @@ export enum NetworkReadyState {
  * })
  * await network.enable()
  */
+function createResolvers<T>(): PromiseWithResolvers<T> {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
 export function defineNetwork<Sources extends Array<NetworkSource<any>>>(
   options: DefineNetworkOptions<Sources>,
 ): NetworkApi<Sources> {
@@ -127,6 +156,12 @@ export function defineNetwork<Sources extends Array<NetworkSource<any>>>(
    * certain setup APIs, like `setupServer`, don't await `.enable` (`.listen`).
    */
   let handlersController = deriveHandlersController(resolvedOptions.handlers)
+
+  /**
+   * Track pending frame count for graceful shutdown.
+   */
+  let pendingFrameCount = 0
+  let allFramesSettled = createResolvers<void>()
 
   return {
     get readyState() {
@@ -160,6 +195,12 @@ export function defineNetwork<Sources extends Array<NetworkSource<any>>>(
       readyState = NetworkReadyState.ENABLED
 
       /**
+       * @note Reset the pending frame tracking for the new session.
+       */
+      pendingFrameCount = 0
+      allFramesSettled = createResolvers<void>()
+
+      /**
        * @note Use a session object scoped to the current "enable()"
        * to prevent "frame.events" listeners from surviving across enable/disable cycles.
        * @see The note about `AbortController` below.
@@ -179,6 +220,8 @@ export function defineNetwork<Sources extends Array<NetworkSource<any>>>(
         NetworkSource.prototype.disable.call(source)
 
         source.on('frame', async ({ frame }) => {
+          pendingFrameCount++
+
           frame.events.on('*', (event) => {
             /**
              * @note Prevent event forwarding manually and not via an AbortController
@@ -194,13 +237,20 @@ export function defineNetwork<Sources extends Array<NetworkSource<any>>>(
             events.emit(event)
           })
 
-          const handlers = frame.getHandlers(handlersController)
+          try {
+            const handlers = frame.getHandlers(handlersController)
 
-          await frame.resolve(
-            handlers,
-            resolvedOptions.onUnhandledFrame || 'warn',
-            resolvedOptions.context,
-          )
+            await frame.resolve(
+              handlers,
+              resolvedOptions.onUnhandledFrame || 'warn',
+              resolvedOptions.context,
+            )
+          } finally {
+            pendingFrameCount--
+            if (pendingFrameCount === 0) {
+              allFramesSettled.resolve()
+            }
+          }
         })
 
         return source.enable(resolvedOptions.context)
@@ -210,13 +260,33 @@ export function defineNetwork<Sources extends Array<NetworkSource<any>>>(
         ReturnType<Sources[number]['enable']>
       >
     },
-    disable() {
+    disable(options?: DisableOptions) {
       invariant(
         readyState === NetworkReadyState.ENABLED,
         'Failed to call "disable" on the network: already disabled',
       )
 
-      readyState = NetworkReadyState.DISABLED
+      // Set readyState synchronously for immediate close so
+      // re-enabling right after sees the correct state.
+      if (!options?.graceful) {
+        readyState = NetworkReadyState.DISABLED
+      }
+
+      const doDisable = async () => {
+        // In graceful mode, wait for in-flight requests to settle before
+        // tearing down. This gives ongoing handlers a chance to complete
+        // and return responses to their callers.
+        if (options?.graceful && pendingFrameCount > 0) {
+          const timeout = options.timeout ?? 5000
+          await Promise.race([
+            allFramesSettled.promise,
+            new Promise<void>((resolve) => setTimeout(resolve, timeout)),
+          ])
+        }
+
+        if (options?.graceful) {
+          readyState = NetworkReadyState.DISABLED
+        }
 
       // Let the handlers release the resources they hold before
       // tearing down the network itself. Handlers may still need the
@@ -241,11 +311,14 @@ export function defineNetwork<Sources extends Array<NetworkSource<any>>>(
        * Chaining them would leave the source disposal floating whenever
        * the handlers disposal rejects.
        */
-      return (
-        handlersDisposal instanceof Promise
-          ? Promise.all([handlersDisposal, sourcesDisposal]).then(() => {})
-          : sourcesDisposal
-      ) as MaybePromise<ReturnType<Sources[number]['disable']>>
+        return (
+          handlersDisposal instanceof Promise
+            ? Promise.all([handlersDisposal, sourcesDisposal]).then(() => {})
+            : sourcesDisposal
+        ) as MaybePromise<ReturnType<Sources[number]['disable']>>
+      }
+
+      return doDisable()
     },
     use(...handlers) {
       handlersController.use(handlers)

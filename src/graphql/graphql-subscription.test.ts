@@ -77,6 +77,7 @@ describe('predicate', () => {
 describe('protocol discrimination', () => {
   class TestWebSocketFrame extends WebSocketNetworkFrame {
     public passthrough = vi.fn()
+    public abort = vi.fn()
     public errorWith = vi.fn()
   }
 

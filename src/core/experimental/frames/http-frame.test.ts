@@ -37,6 +37,7 @@ function spyOnNetworkFrame(frame: HttpNetworkFrame) {
 test('filters only request type handlers', async () => {
   class HttpFrame extends HttpNetworkFrame {
     respondWith = vi.fn()
+    abort = vi.fn()
     passthrough = vi.fn()
     errorWith = vi.fn()
   }
@@ -71,6 +72,7 @@ test('filters only request type handlers', async () => {
 test('resolves a matching request', async () => {
   class HttpFrame extends HttpNetworkFrame {
     respondWith = vi.fn()
+    abort = vi.fn()
     passthrough = vi.fn()
     errorWith = vi.fn()
   }
@@ -120,6 +122,7 @@ test('resolves a matching request', async () => {
 test('resolves a non-matching request', async () => {
   class HttpFrame extends HttpNetworkFrame {
     respondWith = vi.fn()
+    abort = vi.fn()
     passthrough = vi.fn()
     errorWith = vi.fn()
   }
@@ -175,6 +178,7 @@ test('resolves a non-matching request', async () => {
 test('passes through an unhandled CONNECT request without applying the unhandled frame strategy', async () => {
   class HttpFrame extends HttpNetworkFrame {
     respondWith = vi.fn()
+    abort = vi.fn()
     passthrough = vi.fn()
     errorWith = vi.fn()
   }
@@ -219,6 +223,7 @@ test('passes through an unhandled CONNECT request without applying the unhandled
 test('resolves a matched passthrough', async () => {
   class HttpFrame extends HttpNetworkFrame {
     respondWith = vi.fn()
+    abort = vi.fn()
     passthrough = vi.fn()
     errorWith = vi.fn()
   }
@@ -264,6 +269,7 @@ test('resolves a matched passthrough', async () => {
 test('resolves a bypassed request', async () => {
   class HttpFrame extends HttpNetworkFrame {
     respondWith = vi.fn()
+    abort = vi.fn()
     passthrough = vi.fn()
     errorWith = vi.fn()
   }
@@ -306,6 +312,7 @@ test('resolves a bypassed request', async () => {
 test('errors the request on unhandled exception', async () => {
   class HttpFrame extends HttpNetworkFrame {
     respondWith = vi.fn()
+    abort = vi.fn()
     passthrough = vi.fn()
     errorWith = vi.fn()
   }
@@ -359,6 +366,7 @@ test('errors the request on unhandled exception', async () => {
 test('does not print an unhandled exception if the "unhandledException" listener is present', async () => {
   class HttpFrame extends HttpNetworkFrame {
     respondWith = vi.fn()
+    abort = vi.fn()
     passthrough = vi.fn()
     errorWith = vi.fn()
   }

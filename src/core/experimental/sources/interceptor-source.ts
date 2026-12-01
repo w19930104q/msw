@@ -40,6 +40,12 @@ export class InterceptorSource extends NetworkSource {
    */
   #frames: WeakMap<Request, HttpNetworkFrame>
 
+  /**
+   * Pending HTTP frames that have not yet received a response.
+   * Kept alongside the WeakMap so we can abort them on disable.
+   */
+  #pendingFrames: Set<HttpNetworkFrame>
+
   constructor(options: InterceptorSourceOptions) {
     super()
 
@@ -48,6 +54,7 @@ export class InterceptorSource extends NetworkSource {
       interceptors: options.interceptors,
     })
     this.#frames = new WeakMap()
+    this.#pendingFrames = new Set()
   }
 
   public enable(): void {
@@ -60,13 +67,21 @@ export class InterceptorSource extends NetworkSource {
   }
 
   public disable(): void {
+    // Abort all pending frames before tearing down so in-flight
+    // requests receive a deterministic response instead of hanging.
+    for (const frame of this.#pendingFrames) {
+      try {
+        frame.abort()
+      } catch {
+        // A failing abort must not prevent the remaining frames
+        // from being aborted.
+      }
+    }
+
+    this.#pendingFrames.clear()
+
     super.disable()
     this.#interceptor.dispose()
-
-    /**
-     * @todo We can also abort any pending frames here, given we implement
-     * the `NetworkFrame.abort()` method.
-     */
     this.#frames = new WeakMap()
   }
 
@@ -79,6 +94,7 @@ export class InterceptorSource extends NetworkSource {
     })
 
     this.#frames.set(request, httpFrame)
+    this.#pendingFrames.add(httpFrame)
     await this.queue(httpFrame)
   }
 
@@ -94,6 +110,8 @@ export class InterceptorSource extends NetworkSource {
     if (httpFrame == null) {
       return
     }
+
+    this.#pendingFrames.delete(httpFrame)
 
     queueMicrotask(() => {
       try {
@@ -132,6 +150,7 @@ export class InterceptorSource extends NetworkSource {
 
 class InterceptorHttpNetworkFrame extends HttpNetworkFrame {
   #controller: RequestController
+  #settled = false
 
   constructor(options: {
     id: string
@@ -147,10 +166,12 @@ class InterceptorHttpNetworkFrame extends HttpNetworkFrame {
   }
 
   public passthrough(): void {
+    this.#settled = true
     deleteRequestPassthroughHeader(this.data.request)
   }
 
   public respondWith(response?: Response): void {
+    this.#settled = true
     if (response) {
       this.#controller.respondWith(response)
     }
@@ -162,10 +183,24 @@ class InterceptorHttpNetworkFrame extends HttpNetworkFrame {
     }
 
     if (reason instanceof InternalError) {
+      this.#settled = true
       this.#controller.errorWith(reason)
     }
 
     throw reason
+  }
+
+  public abort(): void {
+    if (this.#settled) {
+      return
+    }
+    this.#settled = true
+    this.#controller.respondWith(
+      new Response('Service unavailable', {
+        status: 503,
+        statusText: 'Service Unavailable',
+      }),
+    )
   }
 }
 
@@ -175,6 +210,7 @@ class InterceptorWebSocketNetworkFrame extends WebSocketNetworkFrame {
    * the frame dispatches errors on.
    */
   readonly #client: WebSocketClientConnection
+  #settled = false
 
   constructor(args: { connection: WebSocketInterceptedConnection }) {
     super({ connection: args.connection })
@@ -214,7 +250,16 @@ class InterceptorWebSocketNetworkFrame extends WebSocketNetworkFrame {
     }
   }
 
+  public abort(): void {
+    if (this.#settled) {
+      return
+    }
+    this.#settled = true
+    this.#client.close()
+  }
+
   public passthrough() {
+    this.#settled = true
     this.data.connection.server.connect()
   }
 }

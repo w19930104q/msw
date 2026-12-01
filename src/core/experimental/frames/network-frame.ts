@@ -58,6 +58,11 @@ export abstract class NetworkFrame<
   public abstract errorWith(reason?: unknown): void
 
   /**
+   * Abort this network frame, terminating any pending request.
+   */
+  public abstract abort(): void
+
+  /**
    * Get a message to be used when this frame is unhandled.
    */
   public abstract getUnhandledMessage(): Promise<string>
