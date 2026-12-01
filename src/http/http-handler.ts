@@ -99,6 +99,21 @@ export class HttpHandler extends RequestHandler<
     this.checkRedundantQueryParameters()
   }
 
+  public override get specificity(): number {
+    const path = this.info.path
+
+    if (typeof path !== 'string') {
+      return 0
+    }
+
+    try {
+      const url = new URL(path)
+      return computePathSpecificity(url.pathname)
+    } catch {
+      return computePathSpecificity(path)
+    }
+  }
+
   private checkRedundantQueryParameters() {
     const { method, path } = this.info
 
@@ -222,4 +237,16 @@ export class HttpHandler extends RequestHandler<
     console.log('Response', loggedResponse)
     console.groupEnd()
   }
+}
+
+function computePathSpecificity(pathname: string): number {
+  if (pathname.includes('*')) {
+    return 1
+  }
+
+  if (pathname.includes(':')) {
+    return 2
+  }
+
+  return 3
 }

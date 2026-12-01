@@ -235,6 +235,23 @@ export class GraphQLHandler extends RequestHandler<
     this.endpoint = endpoint
   }
 
+  public override get specificity(): number {
+    if (typeof this.endpoint !== 'string') {
+      return 0
+    }
+
+    try {
+      const url = new URL(this.endpoint)
+      if (url.pathname.includes('*')) return 1
+      if (url.pathname.includes(':')) return 2
+      return 3
+    } catch {
+      if (this.endpoint.includes('*')) return 1
+      if (this.endpoint.includes(':')) return 2
+      return 3
+    }
+  }
+
   /**
    * Parses the request body, once per request, cached across all
    * GraphQL handlers. This is done to avoid multiple parsing of the

@@ -33,10 +33,18 @@ export const executeHandlers = async <Handlers extends Array<RequestHandler>>({
   handlers: Handlers
   resolutionContext?: ResponseResolutionContext
 }): Promise<HandlersExecutionResult | null> => {
+  // Sort handlers by specificity (descending) so more specific
+  // handlers are tried first. This is a stable sort, so handlers
+  // with equal specificity retain their relative order, preserving
+  // the priority of handlers added via `.use()`.
+  const sortedHandlers = [...handlers].sort(
+    (a, b) => b.specificity - a.specificity,
+  )
+
   let matchingHandler: RequestHandler | null = null
   let result: RequestHandlerExecutionResult<any> | null = null
 
-  for (const handler of handlers) {
+  for (const handler of sortedHandlers) {
     result = await handler.run({ request, requestId, resolutionContext })
 
     // If the handler produces some result for this request,

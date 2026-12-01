@@ -201,6 +201,19 @@ export abstract class RequestHandler<
    */
   public isUsed: boolean
 
+  /**
+   * A numeric score indicating how specific this handler's matching
+   * criteria are. Higher values mean more specific. Used to sort
+   * handlers so exact matches are tried before wildcards.
+   * - 3: exact path match
+   * - 2: parameterized path match
+   * - 1: wildcard path match
+   * - 0: unknown (RegExp, custom predicate)
+   */
+  public get specificity(): number {
+    return 0
+  }
+
   constructor(args: RequestHandlerArgs<HandlerInfo, HandlerOptions>) {
     super()
 
